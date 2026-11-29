@@ -13,8 +13,12 @@ const nextConfig = {
       { protocol: "https", hostname: "img.youtube.com" },
     ],
   },
+  async rewrites() {
+    return [{ source: "/sikh-tactical", destination: "/sikh-tactical-assets/index.html" }]
+  },
   async redirects() {
     return [
+      { source: "/projects/sikh-tactical", destination: "/sikh-tactical", permanent: true },
       { source: "/sfr/register", has: [{ type: "query", key: "event", value: "new-year-reset" }], destination: (process.env.FAMILY_RETREAT_BOOKING_EVENTS || "").split(",").some(value => value.trim() === "new-year-reset") ? "/sfr/book" : "/sfr", permanent: false },
       { source: "/projects/self-defence-academy", destination: "/wrestling", permanent: true },
       { source: "/spa/admin", destination: "/spa-admin", permanent: false },
