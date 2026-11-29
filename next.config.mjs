@@ -13,9 +13,6 @@ const nextConfig = {
       { protocol: "https", hostname: "img.youtube.com" },
     ],
   },
-  async rewrites() {
-    return [{ source: "/sikh-tactical", destination: "/sikh-tactical-assets/index.html" }]
-  },
   async redirects() {
     return [
       { source: "/projects/sikh-tactical", destination: "/sikh-tactical", permanent: true },
