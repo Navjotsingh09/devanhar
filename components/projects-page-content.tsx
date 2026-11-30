@@ -124,6 +124,15 @@ const projects: Project[] = [
   },
 ]
 
+const sikhTactical: Project = {
+  title: "Sikh Tactical",
+  description: "Hikes, fitness and team challenges rooted in Sikh values of faith, strength and discipline.",
+  image: "/sikh-tactical-assets/img/g-valley.webp",
+  href: "/St",
+  tag: "Outdoors",
+  icon: TreePine,
+}
+
 const stats = [
   { value: "Est. 2019", label: "UK Based with Global Reach." },
   { value: "12", label: "Live Projects" },
@@ -137,6 +146,12 @@ export function ProjectsPageContent({ records }: { records?: Project[] } = {}) {
   const { images: projectImages } = useSiteImages("projects")
   const cmsImageMap = Object.fromEntries(projectImages.filter(img => img.category).map(img => [img.category!, img.url]))
   const getProjectImage = (slug: string, fallback: string) => cmsImageMap[slug] || fallback
+
+  const listedProjects = records ?? projects
+  const tacticalIndex = listedProjects.findIndex((project) => project.slug === "sikh-tactical" || project.href === "/sikh-tactical" || project.href === sikhTactical.href)
+  const displayedProjects = tacticalIndex === -1
+    ? [...listedProjects, sikhTactical]
+    : listedProjects.map((project, index) => index === tacticalIndex ? { ...project, href: sikhTactical.href, comingSoon: false } : project)
 
   return applyPageCopy(((
     <div className="pt-24 pb-0">
@@ -199,7 +214,7 @@ export function ProjectsPageContent({ records }: { records?: Project[] } = {}) {
       {/* All Initiatives */}
       <section data-cms-section="fd3c13e9438f8f1d" className="container mx-auto px-6 lg:px-12 py-16 md:py-24">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-          {(records ?? projects).map((project) => {
+          {displayedProjects.map((project) => {
             const Icon = typeof project.icon === "string" ? ({Users,Heart,Sparkles,BookOpen,GraduationCap,School,Shield,Trophy,Home,TreePine}[project.icon as "Users"] || Users) : project.icon
             return (
               <div key={project.title}><Link href={project.href} className="group block">
