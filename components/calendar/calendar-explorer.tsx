@@ -7,6 +7,38 @@ const feedUrl="https://devanhaar.com/calender/feed.ics"
 const weekdays=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
 const formatter=(date:string, options:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",...options}).format(new Date(date))
 function dateKey(iso:string) {return formatter(iso,{year:"numeric",month:"2-digit",day:"2-digit"}).split("/").reverse().join("-")}
+const calendarViews = ["Week", "Month", "List"] as const
+const shortDate = { day: "numeric", month: "short", year: "numeric" } as const
+const time = { hour: "2-digit", minute: "2-digit" } as const
+const civilKey = (date: Date) => date.toISOString().slice(0, 10)
+function addDays(date: Date, days: number) {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days))
+}
+function weekStart(date: Date) {
+  return addDays(date, -((date.getUTCDay() + 6) % 7))
+}
+function eventRange(event: PublicCalendarEvent) {
+  const start = new Date(event.start).getTime()
+  const last = new Date(Math.max(start, new Date(event.end).getTime() - 1)).toISOString()
+  const key = event.allDay ? (value: string) => value.slice(0, 10) : dateKey
+  return { event, first: key(event.start), last: key(last) }
+}
+type EventRange = ReturnType<typeof eventRange>
+
+function weekSegments(week: Date, events: EventRange[], first: string, last: string) {
+  const keys = weekdays.map((_, index) => civilKey(addDays(week, index)))
+  const laneEnds: number[] = []
+  return events.flatMap(range => {
+    const from = keys.findIndex(key => key >= range.first && key >= first)
+    const to = keys.reduce((index, key, day) => key <= range.last && key <= last ? day : index, -1)
+    if (from < 0 || to < from) return []
+    const free = laneEnds.findIndex(end => end < from)
+    const lane = free < 0 ? laneEnds.length : free
+    laneEnds[lane] = to
+    return [{ ...range, from, to, lane }]
+  })
+}
+
 function googleUrl(event:PublicCalendarEvent) {
   const stamp=(s:string)=>s.replace(/[-:]/g,"").replace(/\.\d{3}/,"")
   const start=event.allDay?event.start.slice(0,10).replace(/-/g,""):stamp(event.start)
@@ -19,36 +51,49 @@ function outlookUrl(event:PublicCalendarEvent) {
   return "https://outlook.live.com/calendar/0/deeplink/compose?"+query.toString()
 }
 function eventDate(event:PublicCalendarEvent) {
-  if(event.allDay) {
-    const start=formatter(event.start,{day:"numeric",month:"short",year:"numeric"})
-    const endDate=new Date(new Date(event.end).getTime()-86400000)
-    const last=formatter(endDate.toISOString(),{day:"numeric",month:"short",year:"numeric"})
-    return start===last ? start+" · All day" : start+" – "+last+" · All day"
+  const range = eventRange(event)
+  if (event.allDay) {
+    const first = formatter(range.first, shortDate)
+    const last = formatter(range.last, shortDate)
+    return (first === last ? first : first + " – " + last) + " · All day"
   }
-  const a=formatter(event.start,{weekday:"short",day:"numeric",month:"short",year:"numeric"})
-  const b=formatter(event.start,{hour:"2-digit",minute:"2-digit"})
-  const c=formatter(event.end,{hour:"2-digit",minute:"2-digit"})
-  return a+" · "+b+"–"+c+" (UK)"
+  const start = formatter(event.start, { weekday: "short", ...shortDate })
+  const end = formatter(event.end, { weekday: "short", ...shortDate })
+  const startTime = formatter(event.start, time)
+  const endTime = formatter(event.end, time)
+  return start === end
+    ? `${start} · ${startTime}–${endTime} (UK)`
+    : `${start}, ${startTime} – ${end}, ${endTime} (UK)`
 }
 export function CalendarExplorer({events,unavailable}:{events:PublicCalendarEvent[];unavailable:boolean}) {
-  const today=new Date()
-  const initialYear=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",year:"numeric"}).format(today))
-  const initialMonth=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",month:"numeric"}).format(today))-1
-  const [month,setMonth]=useState(new Date(Date.UTC(initialYear,initialMonth,1)))
+  const today = new Date()
+  const todayKey = dateKey(today.toISOString())
+  const [cursor, setCursor] = useState(() => new Date(todayKey))
   const [selected,setSelected]=useState<string|null>(null)
   const [search,setSearch]=useState("")
-  const [view,setView]=useState<"month"|"list">("month")
+  const [view,setView]=useState<(typeof calendarViews)[number]>("Month")
   const [copied,setCopied]=useState(false)
   const filtered=useMemo(()=>events.filter(e=>[e.title,e.location,e.description].join(" ").toLowerCase().includes(search.trim().toLowerCase())),[events,search])
-  const current=filtered.filter(e=>{const d=dateKey(e.start);return Number(d.slice(0,4))===month.getUTCFullYear() && Number(d.slice(5,7))===month.getUTCMonth()+1})
-  const selectedEvent=filtered.find(e=>e.id===selected)||null
-  const monthLabel=new Intl.DateTimeFormat("en-GB",{month:"long",year:"numeric",timeZone:"UTC"}).format(month)
-  const dayOne=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth(),1))
-  const offset=(dayOne.getUTCDay()+6)%7
-  const length=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+1,0)).getUTCDate()
-  const days=Array.from({length:Math.ceil((offset+length)/7)*7},(_,i)=>i-offset+1)
-  const todayKey=dateKey(today.toISOString())
-  function changeMonth(n:number){setMonth(new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+n,1)));setSelected(null)}
+  const ranges = useMemo(() => filtered.map(eventRange).sort((a, b) => a.first.localeCompare(b.first) || a.event.start.localeCompare(b.event.start)), [filtered])
+  const selectedEvent = filtered.find(event => event.id === selected)
+  const month = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), 1))
+  const isWeek = view === "Week"
+  const firstDay = isWeek ? weekStart(cursor) : month
+  const lastDay = isWeek ? addDays(firstDay, 6) : new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0))
+  const first = civilKey(firstDay)
+  const last = civilKey(lastDay)
+  const current = ranges.filter(range => range.first <= last && range.last >= first)
+  const label = isWeek
+    ? formatter(first, { day: "numeric", month: "short" }) + " – " + formatter(last, shortDate)
+    : formatter(first, { month: "long", year: "numeric" })
+  const weeks: Date[] = []
+  for (let day = weekStart(firstDay); day <= lastDay; day = addDays(day, 7)) weeks.push(day)
+
+  function navigate(direction: number) {
+    if (isWeek) setCursor(addDays(cursor, 7 * direction))
+    else setCursor(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + direction, 1)))
+    setSelected(null)
+  }
   async function copy(){try{await navigator.clipboard.writeText(feedUrl);setCopied(true);setTimeout(()=>setCopied(false),2500)}catch{}}
   return <div>
     <section className="relative overflow-hidden bg-[#102b45] text-white">
@@ -78,21 +123,81 @@ export function CalendarExplorer({events,unavailable}:{events:PublicCalendarEven
           <div><h2 className="text-2xl font-semibold text-[#152c44]">Explore events</h2><p className="mt-1 text-sm text-slate-500">Times shown in UK local time</p></div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative"><span className="sr-only">Search events</span><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500"/><input className="w-48 rounded-lg border py-2 pl-9 pr-3 text-sm text-[#16334d] outline-offset-2 md:w-56" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search events"/></label>
-            <div className="inline-flex rounded-lg border p-1" role="group" aria-label="Calendar view"><button type="button" aria-pressed={view==="month"} className={"rounded-md px-3 py-1.5 text-sm "+(view==="month"?"bg-[#16334d] text-white":"text-slate-600")} onClick={()=>setView("month")}>Month</button><button type="button" aria-pressed={view==="list"} className={"rounded-md px-3 py-1.5 text-sm "+(view==="list"?"bg-[#16334d] text-white":"text-slate-600")} onClick={()=>setView("list")}>List</button></div>
+            <div className="inline-flex rounded-lg border p-1" role="group" aria-label="Calendar view">
+              {calendarViews.map(option => <button key={option} type="button" aria-pressed={view === option} className={"rounded-md px-3 py-1.5 text-sm " + (view === option ? "bg-[#16334d] text-white" : "text-slate-600 hover:bg-slate-50")} onClick={() => setView(option)}>{option}</button>)}
+            </div>
           </div>
         </div>
-        <div className="flex items-center justify-between border-b px-5 py-4 md:px-6"><h3 className="text-lg font-semibold text-[#152c44]">{monthLabel}</h3><div className="flex items-center gap-2"><button type="button" className="rounded-lg border p-2 hover:bg-slate-50" onClick={()=>changeMonth(-1)} aria-label="Previous month"><ChevronLeft className="h-4 w-4"/></button><button type="button" className="rounded-lg border px-3 py-2 text-xs hover:bg-slate-50" onClick={()=>{setMonth(new Date(Date.UTC(initialYear,initialMonth,1)));setSelected(null)}}>Today</button><button type="button" className="rounded-lg border p-2 hover:bg-slate-50" onClick={()=>changeMonth(1)} aria-label="Next month"><ChevronRight className="h-4 w-4"/></button></div></div>
-        {view==="month"?
-          <div className="p-3 md:p-5"><div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-500">{weekdays.map(day=><div key={day} className="py-3">{day}</div>)}</div><div className="grid grid-cols-7 gap-1">{days.map((day,i)=>{
-            const valid=day>0&&day<=length
-            const key=valid?month.getUTCFullYear()+"-"+String(month.getUTCMonth()+1).padStart(2,"0")+"-"+String(day).padStart(2,"0"):""
-            const matching=valid?filtered.filter(e=>dateKey(e.start)===key):[]
-            return <div key={i} className={"min-h-20 rounded-lg border p-1.5 md:min-h-28 md:p-2 "+(!valid?"bg-slate-50/60":"bg-white")+(key===todayKey?" border-[#ca9730]":" border-slate-100")}>
-              {valid&&<><div className={"mb-1 text-xs font-medium "+(key===todayKey?"text-[#a36a13]":"text-slate-600")}>{day}</div>{matching.slice(0,3).map(e=><button key={e.id} type="button" onClick={()=>setSelected(e.id)} className="mb-1 w-full truncate rounded bg-[#eaf1f6] px-1.5 py-1 text-left text-[10px] font-medium text-[#153a57] hover:bg-[#d5e5ef] md:text-xs" title={e.title}>{e.title}</button>)}{matching.length>3&&<span className="text-[10px] text-slate-500">+{matching.length-3} more</span>}</>}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-slate-50/70 px-5 py-4 md:px-6">
+          <h3 className="text-lg font-semibold text-[#152c44]" aria-live="polite">{label}</h3>
+          <div className="flex items-center gap-2">
+            <button type="button" className="rounded-lg border p-2 hover:bg-slate-50" onClick={() => navigate(-1)} aria-label={isWeek ? "Previous week" : "Previous month"}><ChevronLeft className="h-4 w-4"/></button>
+            <button type="button" className="rounded-lg border px-3 py-2 text-xs hover:bg-slate-50" onClick={() => { setCursor(new Date(todayKey)); setSelected(null) }}>Today</button>
+            <button type="button" className="rounded-lg border p-2 hover:bg-slate-50" onClick={() => navigate(1)} aria-label={isWeek ? "Next week" : "Next month"}><ChevronRight className="h-4 w-4"/></button>
+          </div>
+        </div>
+        {view === "List" ? (
+          <table className="w-full table-fixed border-collapse text-left text-sm">
+            <caption className="sr-only">Events in {label}</caption>
+            <thead className="border-b bg-slate-50 text-xs font-semibold text-slate-600">
+              <tr><th scope="col" className="px-4 py-3 sm:px-6">Event</th><th scope="col" className="w-[46%] px-4 py-3 sm:w-[36%]">Date and time</th><th scope="col" className="hidden w-[24%] px-4 py-3 md:table-cell">Location</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {current.map(({event}) => <tr key={event.id} className="align-top hover:bg-slate-50 focus-within:bg-slate-50">
+                <th scope="row" className="break-words px-4 py-4 sm:px-6">
+                  <button type="button" onClick={() => setSelected(event.id)} className="text-left font-semibold text-[#15334d] underline-offset-4 hover:underline focus-visible:underline">{event.title}</button>
+                  {event.location && <span className="mt-1 block text-xs font-normal text-slate-600 md:hidden">{event.location}</span>}
+                </th>
+                <td className="px-4 py-4 text-slate-700">{eventDate(event)}</td>
+                <td className="hidden break-words px-4 py-4 text-slate-600 md:table-cell">{event.location || "—"}</td>
+              </tr>)}
+            </tbody>
+          </table>
+        ) : (
+          <div className="overflow-x-auto p-3 md:p-5" role="region" aria-label={isWeek ? "Week grid" : "Month grid"} tabIndex={0}>
+            <div className="min-w-[24rem]">
+              <div className="mb-1 grid grid-cols-7 gap-1 rounded-lg bg-slate-100 text-center text-xs font-semibold text-[#15334d]">{weekdays.map(day => <div key={day} className="py-2.5">{day}</div>)}</div>
+              <div className="grid gap-1">
+                {weeks.map(week => {
+                  const segments = weekSegments(week, current, first, last)
+                  const lanes = Math.max(0, ...segments.map(segment => segment.lane + 1))
+                  return <div key={civilKey(week)} className={"isolate grid grid-cols-7 gap-x-1 gap-y-1 pb-2 " + (isWeek ? "min-h-44" : "min-h-24 md:min-h-28")} style={{ gridTemplateRows: `1.75rem repeat(${lanes || 1}, minmax(1.75rem, auto)) 1fr` }}>
+                    {weekdays.map((_, index) => {
+                      const date = addDays(week, index)
+                      const key = civilKey(date)
+                      const visible = key >= first && key <= last
+                      return <div key={key} className={"-z-10 -mb-2 rounded-lg border px-2 pt-1 text-xs font-medium " + (key === todayKey ? "border-amber-300 bg-amber-50 text-amber-900" : visible ? "border-slate-200 bg-white text-slate-700" : "border-slate-100 bg-slate-50")} style={{ gridColumn: index + 1, gridRow: "1 / -1" }}>
+                        {visible && <time dateTime={key} aria-current={key === todayKey ? "date" : undefined}>{date.getUTCDate()}</time>}
+                      </div>
+                    })}
+                    {segments.map(({event, from, to, lane, first: starts, last: ends}) => {
+                      const continuesFrom = starts < civilKey(addDays(week, from))
+                      const continuesTo = ends > civilKey(addDays(week, to))
+                      const multiDay = starts !== ends
+                      return <button
+                        key={event.id}
+                        type="button"
+                        onClick={() => setSelected(event.id)}
+                        title={event.title + " · " + eventDate(event)}
+                        aria-label={event.title + " · " + eventDate(event) + (continuesFrom ? " · Continues from earlier" : "") + (continuesTo ? " · Continues beyond this row" : "")}
+                        className={"flex min-w-0 items-center gap-1 border px-1.5 text-left text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 sm:gap-2 sm:px-2 " +
+                          (multiDay ? "border-[#16334d] bg-[#16334d] text-white hover:bg-[#274c69] " : "border-sky-100 bg-sky-50 text-[#153a57] hover:bg-sky-100 ") +
+                          (continuesFrom ? "rounded-l-none border-l-0 " : "ml-0.5 rounded-l-lg ") +
+                          (continuesTo ? "rounded-r-none border-r-0" : "mr-0.5 rounded-r-lg")}
+                        style={{gridColumn: `${from + 1} / ${to + 2}`, gridRow: lane + 2}}
+                      >
+                        {continuesFrom && <ChevronLeft aria-hidden="true" className="h-3 w-3 shrink-0"/>}
+                        <span className="min-w-0 flex-1 truncate">{event.title}</span>
+                        {continuesTo && <ChevronRight aria-hidden="true" className="h-3 w-3 shrink-0"/>}
+                      </button>
+                    })}
+                  </div>
+                })}
+              </div>
             </div>
-          })}</div></div>:
-          <div className="divide-y px-5 md:px-6">{current.length===0?<p className="py-12 text-center text-sm text-slate-500">No events this month. Explore another month.</p>:current.map(e=><button key={e.id} className="flex w-full items-center justify-between gap-5 py-4 text-left hover:bg-slate-50" onClick={()=>setSelected(e.id)} type="button"><div><p className="font-semibold text-[#15334d]">{e.title}</p><p className="mt-1 text-sm text-slate-500">{eventDate(e)}{e.location?" · "+e.location:""}</p></div><ChevronRight className="h-4 w-4 shrink-0 text-slate-500"/></button>)}</div>}
-        {view==="month"&&current.length===0&&<p className="px-5 pb-6 text-center text-sm text-slate-500">No events shown for {monthLabel}.</p>}
+          </div>
+        )}
+        {current.length === 0 && <p className="px-5 py-6 text-center text-sm text-slate-500">No events {isWeek ? "this week" : "this month"}.</p>}
       </section>
       <section className="grid gap-5 md:grid-cols-[1fr_320px]">
         <div className="rounded-2xl border bg-white p-5 shadow-sm md:p-6"><h2 className="text-xl font-semibold text-[#152c44]">Upcoming events</h2><div className="mt-4 divide-y">{filtered.filter(e=>new Date(e.end).getTime()>=today.getTime()).slice(0,8).map(e=><button className="flex w-full items-start gap-4 py-4 text-left hover:bg-slate-50" key={e.id} onClick={()=>setSelected(e.id)} type="button"><span className="mt-1 rounded-lg bg-[#fdf4db] p-2 text-[#a8791e]"><CalendarDays className="h-5 w-5"/></span><span className="flex-1"><span className="block font-semibold text-[#15334d]">{e.title}</span><span className="mt-1 block text-sm text-slate-500">{eventDate(e)}{e.location?" · "+e.location:""}</span></span><ChevronRight className="mt-2 h-4 w-4 text-slate-500"/></button>)}{filtered.filter(e=>new Date(e.end).getTime()>=today.getTime()).length===0&&<p className="py-8 text-sm text-slate-500">No upcoming events are currently published.</p>}</div></div>
@@ -106,7 +211,7 @@ export function CalendarExplorer({events,unavailable}:{events:PublicCalendarEven
         <div className="mt-5 space-y-3 text-sm text-[#45566a]"><p className="flex items-start gap-2"><Clock3 className="mt-0.5 h-4 w-4 shrink-0"/>{eventDate(selectedEvent)}</p>{selectedEvent.location&&<p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0"/>{selectedEvent.location}</p>}</div>
         {selectedEvent.description&&<p className="mt-6 whitespace-pre-wrap break-words border-t pt-5 text-sm leading-7 text-slate-700">{selectedEvent.description}</p>}
         {selectedEvent.url&&<a className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-blue-700 underline" href={selectedEvent.url} target="_blank" rel="noopener noreferrer">Event website <ArrowUpRight className="h-4 w-4"/></a>}
-        <div className="mt-7 border-t pt-5"><p className="mb-3 text-sm font-semibold text-[#15334d]">Add this event to your calendar</p><div className="flex flex-wrap gap-2"><a className="inline-flex items-center gap-2 rounded-lg bg-[#16334d] px-4 py-2.5 text-sm font-semibold text-white" href={"/calender/event.ics?id="+encodeURIComponent(selectedEvent.id)}><Download className="h-4 w-4"/>Apple / ICS</a><a className="rounded-lg border px-4 py-2.5 text-sm font-medium" href={googleUrl(selectedEvent)} target="_blank" rel="noopener noreferrer">Google Calendar</a><a className="rounded-lg border px-4 py-2.5 text-sm font-medium" href={outlookUrl(selectedEvent)} target="_blank" rel="noopener noreferrer">Outlook</a></div><p className="mt-3 text-xs text-slate-500">This adds only the selected date. Subscribe to the full calendar to receive subsequent changes.</p></div>
+        <div className="mt-7 border-t pt-5"><p className="mb-3 text-sm font-semibold text-[#15334d]">Add this event to your calendar</p><div className="flex flex-wrap gap-2"><a className="inline-flex items-center gap-2 rounded-lg bg-[#16334d] px-4 py-2.5 text-sm font-semibold text-white" href={"/calender/event.ics?id="+encodeURIComponent(selectedEvent.id)}><Download className="h-4 w-4"/>Apple / ICS</a><a className="rounded-lg border px-4 py-2.5 text-sm font-medium" href={googleUrl(selectedEvent)} target="_blank" rel="noopener noreferrer">Google Calendar</a><a className="rounded-lg border px-4 py-2.5 text-sm font-medium" href={outlookUrl(selectedEvent)} target="_blank" rel="noopener noreferrer">Outlook</a></div><p className="mt-3 text-xs text-slate-500">This adds only the selected event. Subscribe to the full calendar to receive subsequent changes.</p></div>
       </section>
     </div>}
   </div>
