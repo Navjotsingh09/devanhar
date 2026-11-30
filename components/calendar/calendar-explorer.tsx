@@ -128,7 +128,7 @@ export function CalendarExplorer({events,unavailable}:{events:PublicCalendarEven
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4 md:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-slate-50/70 px-5 py-4 md:px-6">
           <h3 className="text-lg font-semibold text-[#152c44]" aria-live="polite">{label}</h3>
           <div className="flex items-center gap-2">
             <button type="button" className="rounded-lg border p-2 hover:bg-slate-50" onClick={() => navigate(-1)} aria-label={isWeek ? "Previous week" : "Previous month"}><ChevronLeft className="h-4 w-4"/></button>
@@ -137,13 +137,26 @@ export function CalendarExplorer({events,unavailable}:{events:PublicCalendarEven
           </div>
         </div>
         {view === "List" ? (
-          <div className="divide-y px-5 md:px-6">
-            {current.map(({event}) => <button key={event.id} className="flex w-full items-center justify-between gap-5 py-4 text-left hover:bg-slate-50" onClick={() => setSelected(event.id)} type="button"><span><span className="block font-semibold text-[#15334d]">{event.title}</span><span className="mt-1 block text-sm text-slate-500">{eventDate(event)}{event.location ? " · " + event.location : ""}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-slate-500"/></button>)}
-          </div>
+          <table className="w-full table-fixed border-collapse text-left text-sm">
+            <caption className="sr-only">Events in {label}</caption>
+            <thead className="border-b bg-slate-50 text-xs font-semibold text-slate-600">
+              <tr><th scope="col" className="px-4 py-3 sm:px-6">Event</th><th scope="col" className="w-[46%] px-4 py-3 sm:w-[36%]">Date and time</th><th scope="col" className="hidden w-[24%] px-4 py-3 md:table-cell">Location</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {current.map(({event}) => <tr key={event.id} className="align-top hover:bg-slate-50 focus-within:bg-slate-50">
+                <th scope="row" className="break-words px-4 py-4 sm:px-6">
+                  <button type="button" onClick={() => setSelected(event.id)} className="text-left font-semibold text-[#15334d] underline-offset-4 hover:underline focus-visible:underline">{event.title}</button>
+                  {event.location && <span className="mt-1 block text-xs font-normal text-slate-600 md:hidden">{event.location}</span>}
+                </th>
+                <td className="px-4 py-4 text-slate-700">{eventDate(event)}</td>
+                <td className="hidden break-words px-4 py-4 text-slate-600 md:table-cell">{event.location || "—"}</td>
+              </tr>)}
+            </tbody>
+          </table>
         ) : (
           <div className="overflow-x-auto p-3 md:p-5" role="region" aria-label={isWeek ? "Week grid" : "Month grid"} tabIndex={0}>
-            <div className="min-w-[34rem]">
-              <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-600">{weekdays.map(day => <div key={day} className="py-2">{day}</div>)}</div>
+            <div className="min-w-[24rem]">
+              <div className="mb-1 grid grid-cols-7 gap-1 rounded-lg bg-slate-100 text-center text-xs font-semibold text-[#15334d]">{weekdays.map(day => <div key={day} className="py-2.5">{day}</div>)}</div>
               <div className="grid gap-1">
                 {weeks.map(week => {
                   const segments = weekSegments(week, current, first, last)
@@ -153,18 +166,31 @@ export function CalendarExplorer({events,unavailable}:{events:PublicCalendarEven
                       const date = addDays(week, index)
                       const key = civilKey(date)
                       const visible = key >= first && key <= last
-                      return <div key={key} className={"-z-10 -mb-2 rounded-lg border px-2 pt-1 text-xs font-medium " + (key === todayKey ? "border-amber-300 bg-amber-50 text-amber-900" : visible ? "border-slate-100 bg-white text-slate-600" : "border-slate-100 bg-slate-50")} style={{ gridColumn: index + 1, gridRow: "1 / -1" }}>
+                      return <div key={key} className={"-z-10 -mb-2 rounded-lg border px-2 pt-1 text-xs font-medium " + (key === todayKey ? "border-amber-300 bg-amber-50 text-amber-900" : visible ? "border-slate-200 bg-white text-slate-700" : "border-slate-100 bg-slate-50")} style={{ gridColumn: index + 1, gridRow: "1 / -1" }}>
                         {visible && <time dateTime={key} aria-current={key === todayKey ? "date" : undefined}>{date.getUTCDate()}</time>}
                       </div>
                     })}
-                    {segments.map(({event, from, to, lane, first: starts, last: ends}) => <button
-                      key={event.id}
-                      type="button"
-                      onClick={() => setSelected(event.id)}
-                      title={event.title + " · " + eventDate(event)}
-                      className={"mx-1 min-w-0 truncate border-l-2 border-sky-700 bg-[#eaf1f6] px-2 text-left text-xs font-semibold text-[#153a57] hover:bg-[#d5e5ef] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 " + (starts < civilKey(addDays(week, from)) ? "rounded-l-none " : "rounded-l-md ") + (ends > civilKey(addDays(week, to)) ? "rounded-r-none" : "rounded-r-md")}
-                      style={{gridColumn: `${from + 1} / ${to + 2}`, gridRow: lane + 2}}
-                    >{event.title}</button>)}
+                    {segments.map(({event, from, to, lane, first: starts, last: ends}) => {
+                      const continuesFrom = starts < civilKey(addDays(week, from))
+                      const continuesTo = ends > civilKey(addDays(week, to))
+                      const multiDay = starts !== ends
+                      return <button
+                        key={event.id}
+                        type="button"
+                        onClick={() => setSelected(event.id)}
+                        title={event.title + " · " + eventDate(event)}
+                        aria-label={event.title + " · " + eventDate(event) + (continuesFrom ? " · Continues from earlier" : "") + (continuesTo ? " · Continues beyond this row" : "")}
+                        className={"flex min-w-0 items-center gap-1 border px-1.5 text-left text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 sm:gap-2 sm:px-2 " +
+                          (multiDay ? "border-[#16334d] bg-[#16334d] text-white hover:bg-[#274c69] " : "border-sky-100 bg-sky-50 text-[#153a57] hover:bg-sky-100 ") +
+                          (continuesFrom ? "rounded-l-none border-l-0 " : "ml-0.5 rounded-l-lg ") +
+                          (continuesTo ? "rounded-r-none border-r-0" : "mr-0.5 rounded-r-lg")}
+                        style={{gridColumn: `${from + 1} / ${to + 2}`, gridRow: lane + 2}}
+                      >
+                        {continuesFrom && <ChevronLeft aria-hidden="true" className="h-3 w-3 shrink-0"/>}
+                        <span className="min-w-0 flex-1 truncate">{event.title}</span>
+                        {continuesTo && <ChevronRight aria-hidden="true" className="h-3 w-3 shrink-0"/>}
+                      </button>
+                    })}
                   </div>
                 })}
               </div>
