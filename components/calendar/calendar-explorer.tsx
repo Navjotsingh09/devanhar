@@ -174,6 +174,8 @@ export function CalendarExplorer({events,unavailable}:{events:PublicCalendarEven
                       const continuesFrom = starts < civilKey(addDays(week, from))
                       const continuesTo = ends > civilKey(addDays(week, to))
                       const multiDay = starts !== ends
+                      const showEndDate = multiDay && !continuesTo && to > from
+                      const endDate = formatter(ends, { day: "numeric", month: "short" })
                       return <button
                         key={event.id}
                         type="button"
@@ -181,13 +183,14 @@ export function CalendarExplorer({events,unavailable}:{events:PublicCalendarEven
                         title={event.title + " · " + eventDate(event)}
                         aria-label={event.title + " · " + eventDate(event) + (continuesFrom ? " · Continues from earlier" : "") + (continuesTo ? " · Continues beyond this row" : "")}
                         className={"flex min-w-0 items-center gap-1 border px-1.5 text-left text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 sm:gap-2 sm:px-2 " +
-                          (multiDay ? "border-[#16334d] bg-[#16334d] text-white hover:bg-[#274c69] " : "border-sky-100 bg-sky-50 text-[#153a57] hover:bg-sky-100 ") +
-                          (continuesFrom ? "rounded-l-none border-l-0 " : "ml-0.5 rounded-l-lg ") +
-                          (continuesTo ? "rounded-r-none border-r-0" : "mr-0.5 rounded-r-lg")}
+                          (multiDay ? "border-sky-200 bg-[#e3eff7] text-[#153a57] hover:bg-[#d4e8f6] " : "border-sky-100 bg-sky-50 text-[#153a57] hover:bg-sky-100 ") +
+                          (continuesFrom ? "rounded-l-none border-l-0 " : "ml-1.5 rounded-l-md ") +
+                          (continuesTo ? "rounded-r-none border-r-0" : "mr-1.5 rounded-r-md")}
                         style={{gridColumn: `${from + 1} / ${to + 2}`, gridRow: lane + 2}}
                       >
                         {continuesFrom && <ChevronLeft aria-hidden="true" className="h-3 w-3 shrink-0"/>}
                         <span className="min-w-0 flex-1 truncate">{event.title}</span>
+                        {showEndDate && <span aria-hidden="true" className="hidden shrink-0 border-l border-sky-300 pl-2 text-[11px] font-medium text-[#315675] md:inline">Ends {endDate}</span>}
                         {continuesTo && <ChevronRight aria-hidden="true" className="h-3 w-3 shrink-0"/>}
                       </button>
                     })}
