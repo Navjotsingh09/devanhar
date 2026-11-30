@@ -128,7 +128,7 @@ const sikhTactical: Project = {
   title: "Sikh Tactical",
   description: "Hikes, fitness and team challenges rooted in Sikh values of faith, strength and discipline.",
   image: "/sikh-tactical-assets/img/g-valley.webp",
-  href: "/sikh-tactical",
+  href: "/St",
   tag: "Outdoors",
   icon: TreePine,
 }
@@ -148,8 +148,10 @@ export function ProjectsPageContent({ records }: { records?: Project[] } = {}) {
   const getProjectImage = (slug: string, fallback: string) => cmsImageMap[slug] || fallback
 
   const listedProjects = records ?? projects
-  const hasSikhTactical = listedProjects.some((project) => project.slug === "sikh-tactical" || project.href === sikhTactical.href)
-  const displayedProjects = hasSikhTactical ? listedProjects : [...listedProjects, sikhTactical]
+  const tacticalIndex = listedProjects.findIndex((project) => project.slug === "sikh-tactical" || project.href === "/sikh-tactical" || project.href === sikhTactical.href)
+  const displayedProjects = tacticalIndex === -1
+    ? [...listedProjects, sikhTactical]
+    : listedProjects.map((project, index) => index === tacticalIndex ? { ...project, href: sikhTactical.href, comingSoon: false } : project)
 
   return applyPageCopy(((
     <div className="pt-24 pb-0">
