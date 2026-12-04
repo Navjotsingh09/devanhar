@@ -287,23 +287,18 @@ export default async function PunjabEducationSupportPage({ cmsCopy: suppliedCopy
               </p>
               <h2 className="mt-3 text-3xl font-bold">Support the project.</h2>
               <p className="mt-4 text-base leading-7 text-white/75">
-                Donations help us develop teacher training, pupil activities, educational resources and the practical work needed to sustain partnerships between schools in Punjab and the UK.
+                The project supports teacher training, pupil activities, educational resources and long-term partnerships between schools in Punjab and the UK.
               </p>
-              <Button asChild className="mt-7 rounded-full bg-amber-400 px-7 text-slate-950 hover:bg-amber-300">
-                <Link href="https://www.nowdonate.com/checkout/nyb88cq73k85q0l9q3z6" target="_blank" rel="noopener noreferrer">
-                  Donate to the project <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </Button>
             </article>
 
             <article className="rounded-[2rem] border border-border bg-white p-8 md:p-10">
               <Sparkles className="h-7 w-7 text-[hsl(43,100%,29%)]" />
               <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.2em] text-[hsl(43,100%,29%)]">
-                More than giving
+                Work with us
               </p>
               <h2 className="mt-3 text-3xl font-bold">Get involved.</h2>
               <p className="mt-4 text-base leading-7 text-muted-foreground">
-                We would also like to hear from teachers, school leaders, education professionals, organisations and volunteers who can contribute time, expertise, resources or partnership opportunities.
+                We’d like to hear from teachers, school leaders, education professionals, organisations and volunteers who can contribute time, expertise, resources or partnership opportunities.
               </p>
               <p className="mt-4 text-base leading-7 text-muted-foreground">
                 If you can help build a useful connection between Punjab and the UK, we would be glad to speak with you.
