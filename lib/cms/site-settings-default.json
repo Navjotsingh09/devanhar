@@ -87,6 +87,13 @@
         "tag": "Sports"
       },
       {
+        "title": "SPN Internships",
+        "description": "Structured work experience for students and recent graduates, with real projects, genuine responsibility and regular mentoring.",
+        "image": "/initiatives/spn-1.png",
+        "href": "/initiatives/sikh-professional-network",
+        "tag": "Career"
+      },
+      {
         "title": "Gurmat Academy",
         "description": "Advanced learning in Sikh theology, Gurbani vichar and spiritual practice.",
         "image": "/initiatives/gurmat-academy-top.jpg",
@@ -98,10 +105,6 @@
       {
         "title": "University Projects",
         "href": "/initiatives/university-projects"
-      },
-      {
-        "title": "Sikh Professional Network",
-        "href": "/initiatives/sikh-professional-network"
       }
     ],
     "links": [

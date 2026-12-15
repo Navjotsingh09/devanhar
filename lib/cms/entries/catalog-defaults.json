@@ -283,7 +283,7 @@
       "slug": "sikh-professional-network",
       "body": {
         "kind": "project",
-        "title": "Sikh Professional Network",
+        "title": "SPN Internships",
         "seo": {
           "title": "",
           "description": "",
@@ -292,20 +292,20 @@
           "socialImage": "",
           "noIndex": false
         },
-        "description": "A platform connecting Sikh professionals across industries for mentorship, career development, and collaborative growth.",
+        "description": "Structured work experience for students and recent graduates, with real projects, genuine responsibility and regular mentoring.",
         "category": "Professional",
         "lead": "",
         "audience": "",
         "location": "",
         "logo": "",
         "image": "/initiatives/spn-1.png",
-        "imageAlt": "Sikh Professional Network",
+        "imageAlt": "SPN Internships",
         "websitePath": "/initiatives/sikh-professional-network",
         "colour": "#b8860b",
         "socialLinks": [],
         "gallery": [],
         "faqs": [],
-        "comingSoon": true,
+        "comingSoon": false,
         "priority": 9
       },
       "icon": "Users"

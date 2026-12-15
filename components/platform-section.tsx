@@ -58,9 +58,9 @@ const initiatives = [
     href: "/wrestling",
   },
   {
-    title: "Sikh Professional Network",
+    title: "SPN Internships",
     description:
-      "A platform connecting Sikh professionals across industries for mentorship, career development, and collaborative growth.",
+      "Structured work experience for students and recent graduates, with real projects, genuine responsibility and regular mentoring.",
     icon: <Users className="w-5 h-5" />,
     href: "/initiatives/sikh-professional-network",
   },

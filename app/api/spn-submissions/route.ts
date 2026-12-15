@@ -9,6 +9,8 @@
 //
 // CORS: only the SPN origins (+ localhost for testing) are allowed. No other
 // Devanhaar API route is affected — CORS headers are scoped to this file.
+// The SPN Internships page on devanhaar.com calls this route same-origin
+// (submission_type 'internship'), which does not need CORS.
 // Inserts use the Supabase service-role key (server-only, never exposed).
 // ============================================================================
 
@@ -50,7 +52,7 @@ function getSupabaseAdmin() {
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const VALID_TYPES = new Set(['join', 'advisor', 'grad_award', 'event'])
+const VALID_TYPES = new Set(['join', 'advisor', 'grad_award', 'event', 'internship'])
 
 // Reject strings that contain 2+ consecutive junk characters — same rule as
 // the browser-side check in forms.js so the server is the authoritative gate.
@@ -106,7 +108,7 @@ export async function POST(req: NextRequest) {
     // Reject junk/garbage input (e.g. "!@#$%^&*") in any text field.
     const textFieldsToCheck: unknown[] = [firstName, lastName, phone,
       body.sector, body.role, body.location, body.areaSupport,
-      body.shortBio, body.motivation, body.message,
+      body.shortBio, body.motivation, body.message, body.university, body.course,
     ]
     if (textFieldsToCheck.some(isJunk)) {
       return NextResponse.json(

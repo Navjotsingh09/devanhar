@@ -98,13 +98,13 @@ const projects: Project[] = [
     comingSoon: false,
   },
   {
-    title: "Sikh Professional Network",
-    description: "A platform connecting Sikh professionals across industries for mentorship, career development, and collaborative growth.",
+    title: "SPN Internships",
+    description: "Structured work experience for students and recent graduates, with real projects, genuine responsibility and regular mentoring.",
     image: "/initiatives/spn-1.png",
     href: "/initiatives/sikh-professional-network",
     tag: "Professional",
     icon: Users,
-    comingSoon: true,
+    comingSoon: false,
   },
   {
     title: "Roots Residential",

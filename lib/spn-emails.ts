@@ -28,7 +28,7 @@ const NAVY = '#132030'
 const NAVY2 = '#172e49'
 const ACCENT = '#b86c40'
 
-type SubmissionType = 'join' | 'advisor' | 'grad_award' | 'event' | string
+type SubmissionType = 'join' | 'advisor' | 'grad_award' | 'event' | 'internship' | string
 
 function escapeHtml(value: string | null | undefined): string {
   return String(value ?? '')
@@ -46,6 +46,7 @@ function typeLabel(t: SubmissionType): string {
     case 'advisor': return 'SPN Advisor'
     case 'grad_award': return 'Sikh Graduate Awards'
     case 'event': return 'SPN event'
+    case 'internship': return 'Devanhaar Internship programme'
     default: return 'SPN'
   }
 }
@@ -57,6 +58,7 @@ function applicantSubjectNoun(t: SubmissionType): string {
     case 'advisor': return 'advisor application'
     case 'grad_award': return 'Sikh Graduate Awards registration'
     case 'event': return 'event registration'
+    case 'internship': return 'internship application'
     default: return 'submission'
   }
 }
