@@ -24,9 +24,10 @@ export default async function SikhProfessionalNetworkPage({ cmsCopy: suppliedCop
       ctaHref="/contact"
       slug="sikh-professional-network"
       description={[
-        "Sikh Professional Network creates spaces where professionals can connect across industries, exchange experience, and support each other's growth.",
-        "The network is designed to help individuals navigate careers with confidence, build meaningful relationships, and access mentorship rooted in shared values and lived experience.",
-        "Whether someone is just starting out or already established in their field, the project exists to strengthen professional development while keeping community, service, and purpose at the centre.",
+        "Devanhaar Internships are SPN’s structured work experience opportunities designed to help students and recent graduates develop the confidence, skills and professional experience needed to take the next step in their careers.",
+        "Interns work on meaningful, real world projects within SPN and its wider network, gaining practical experience in areas such as project management, research, communications, marketing, events, technology and stakeholder engagement.",
+        "The programme is designed to go beyond observation. Interns are given genuine responsibility, supported by regular mentoring and encouraged to contribute their own ideas while developing valuable workplace skills.",
+        "Through the Devanhaar Internship programme, SPN aims to create a pathway for emerging talent to connect with experienced professionals, strengthen their CVs, build professional networks and gain experience that can help open doors to future opportunities.",
       ]}
       highlights={[
         { title: "Mentorship", description: "Connect early-career professionals with experienced mentors across a range of industries." },
