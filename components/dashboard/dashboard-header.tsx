@@ -35,12 +35,14 @@ const routeLabels: Record<string, string> = {
   '/dashboard/family-initiative/retreat': 'Sikh Family Retreat',
   '/dashboard/family-initiative/extravaganza': 'Sikh Family Extravaganza',
   '/dashboard/family-initiative/wedding-fair': 'Wedding Fair',
+  '/dashboard/spn': 'SPN Internships',
 }
 
 export function DashboardHeader({ programmes = [], fullName = '' }: { programmes?: StaffProgramme[]; fullName?: string }) {
   const pathname = usePathname()
   const responseLabel = /\/roots\/forms\/[^/]+\/responses\/[^/]+$/.test(pathname) ? 'Response details' : /\/roots\/forms\/[^/]+\/responses$/.test(pathname) ? 'Form responses' : undefined
-  const currentLabel = responseLabel || routeLabels[pathname] || (pathname.startsWith('/dashboard/projects/') ? findProjectSpace(pathname.split('/')[3])?.space.title : undefined) || 'Dashboard'
+  const applicationLabel = /^\/dashboard\/spn\/[^/]+$/.test(pathname) ? 'Application details' : undefined
+  const currentLabel = responseLabel || applicationLabel || routeLabels[pathname] || (pathname.startsWith('/dashboard/projects/') ? findProjectSpace(pathname.split('/')[3])?.space.title : undefined) || 'Dashboard'
   const isSubRoute = pathname !== '/dashboard'
 
   return (

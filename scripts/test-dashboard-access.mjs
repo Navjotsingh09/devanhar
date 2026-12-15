@@ -71,7 +71,7 @@ test('programme accounts cannot enter the global CMS or mutate its API', async (
   assert.equal((await setup('/api/cms/sfi', { method: 'POST', programmes: ['family'] })).status, 403)
 })
 
-for (const programme of ['family','kaurs','vidyala','newsletter']) test(`${programme} account gets a proper SPA access page instead of raw JSON`,async()=>{
+for (const programme of ['family','kaurs','vidyala','newsletter','spn']) test(`${programme} account gets a proper SPA access page instead of raw JSON`,async()=>{
   const response=await setup('/spa-admin?next=https://example.org',{programmes:[programme]})
   const target=new URL(response.headers.get('location'))
   assert.equal(target.pathname,'/auth/spa-access');assert.equal(target.search,'')

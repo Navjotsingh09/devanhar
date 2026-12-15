@@ -28,7 +28,7 @@ export const projectSpaces: ProjectSpace[] = [
     {title:'Webinar signups',url:'/dashboard/vidyala/webinar'},
     {title:'Interest registrations',url:'/dashboard/vidyala/interest'},
   ]},
-  {id:'sikh-professional-network',title:'Sikh Professional Network',publicPath:'/initiatives/sikh-professional-network'},
+  {id:'sikh-professional-network',title:'SPN Internships',publicPath:'/initiatives/sikh-professional-network',dashboardPath:'/dashboard/spn'},
   {id:'university-projects',title:'University Projects',publicPath:'/initiatives/university-projects'},
   {id:'khalsa-catalyst',title:'Khalsa Catalyst',publicPath:'/initiatives/khalsa-catalyst'},
   {id:'gurmat-academy',title:'Gurmat Academy',publicPath:'/initiatives/gurmat-academy'},

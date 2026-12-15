@@ -18,6 +18,16 @@ export async function requireGeneralStaff() {
  return supabase
 }
 
+/** Check SPN Internships scope before every service-role read of applicant data. */
+export async function requireSpnStaff() {
+  const { user, authError, profile, grants } = await getRequestStaff()
+  if (authError || !user) redirect('/auth/login')
+  if (profile.error || !profile.data || grants.error || !Array.isArray(grants.data)) redirect('/auth/login?error=access_check_failed')
+  const isAdmin = ['admin', 'super_admin'].includes(profile.data.role)
+  if (!isAdmin && !(profile.data.role === 'staff' && grants.data.some(row => row.programme === 'spn'))) redirect('/dashboard')
+  return { user }
+}
+
 /** Check Roots scope before every operational or service-role read. */
 export async function requireRootsStaff() {
  const {client,user,authError,profile,grants}=await getRequestStaff()
