@@ -16,6 +16,18 @@ function template(kind: Kind) {
  text: greeting + 'Thank you. We have verified your full £250 online course fee for the Part-Time Online Sikhi Vidyala 2027. Your course payment is complete and your place is secured. In-person residential weekends are not included.\n\nFurther information regarding the programme, Google Classroom access and course preparation will be shared in due course. This is a programme payment confirmation, not a payment-provider receipt.' + signoff
  }
 }
+// Render the same fixed message as accessible HTML and keep the plain-text fallback.
+function htmlMessage(text: string, kind: Kind) {
+ const paymentUrl = 'https://www.nowdonate.com/checkout/gip6p7v86iu0gd48f107'
+ const escape = (value: string) => value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+ const body = text.split('\n\n').map(paragraph => {
+  if(kind==='acceptance' && paragraph === 'Payment Link:\n'+paymentUrl) {
+   return `<table role="presentation" style="margin:24px 0;"><tr><td bgcolor="#0A1931" style="border-radius:8px;"><a href="${paymentUrl}" style="display:inline-block;background:#0A1931;color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;padding:16px 28px;text-decoration:none;border-radius:8px;">Pay £250 securely</a></td></tr></table><p style="font-size:13px;word-break:break-all;">If the button does not work, use <a href="${paymentUrl}">this payment link</a>.</p>`
+  }
+  return '<p style="margin:0 0 16px;line-height:1.6;">'+escape(paragraph).replace(/\n/g,'<br>')+'</p>'
+ }).join('')
+ return `<div style="font-family:Arial,Helvetica,sans-serif;color:#111;max-width:600px;margin:0 auto;"><div style="background:#0A1931;color:#fff;padding:24px;border-radius:12px 12px 0 0;text-align:center;"><h1 style="font-size:21px;margin:0;">Sikhi Vidyala</h1><p style="margin:6px 0 0;font-size:14px;">Devanhaar</p></div><div style="background:#fff;border:1px solid #e5e7eb;padding:24px;border-radius:0 0 12px 12px;">${body}</div></div>`
+}
 async function context() {
  const session = await sessionClient()
  const {data:{user},error} = await session.auth.getUser()
@@ -56,7 +68,7 @@ export async function sendFeeEmail(student:string,kind:Kind,version:number,recip
   try{
    const result=await new Resend(process.env.RESEND_API_KEY).emails.send({
     from:'Karnjit Kaur <Karnjit.Kaur@devanhaar.com>',replyTo:'Karnjit.Kaur@devanhaar.com',
-    to:String(claim.data.recipient),...template(kind)
+    to:String(claim.data.recipient),...template(kind),html:htmlMessage(template(kind).text,kind)
    },{idempotencyKey:'vidyala-2027/'+student+'/'+kind})
    if(!result.error && result.data?.id)provider=result.data.id
   }catch{}
