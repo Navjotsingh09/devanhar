@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 
 const TABS = [
   { title: 'Vidyala Applications', url: '/dashboard/vidyala' },
+  { title: 'Payments', url: '/dashboard/vidyala/payments' },
   { title: 'Webinar Signups', url: '/dashboard/vidyala/webinar' },
   { title: 'Interest Registrations', url: '/dashboard/vidyala/interest' },
 ]
