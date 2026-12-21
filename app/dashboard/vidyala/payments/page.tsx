@@ -1,10 +1,14 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { feeEmailHistory, previewFeeEmail, sendFeeEmail } from './email-actions'
 import { VidyalaSubNav } from '@/components/dashboard/vidyala-sub-nav'
 
 type Student={id:string;name:string;email:string;status:string;applied:string}
 type Entry={id:number;student:string;kind:string;pence:number;ref:string|null;due:string|null;logged:string}
+type MailKind='acceptance'|'confirmation'
+type MailLog={kind:MailKind;recipient:string;state:string;claimed:string;finished:string|null;provider:string|null}
+type Preview={kind:MailKind;student:string;version:number;recipient:string;subject:string;text:string}
 type Ledger={students:Student[];entries:Entry[]}
 const fee=25000
 const gbp=(n:number)=>'£'+(n/100).toFixed(2)
@@ -35,7 +39,11 @@ export default function Payments(){
  const [value,amount]=useState('')
  const [ref,reference]=useState('')
  const [deadline,setDeadline]=useState('')
- function clear(){action('');amount('');reference('');setDeadline('')}
+ const [mailLog,setMailLog]=useState<MailLog[]|null>(null)
+ const [preview,setPreview]=useState<Preview|null>(null)
+ const [mailConfirmed,setMailConfirmed]=useState(false)
+ const [mailRevision,setMailRevision]=useState(0)
+ function clear(){setPreview(null);setMailConfirmed(false);action('');amount('');reference('');setDeadline('')}
  async function refresh(note=''){
   setBusy(true)
   try{
@@ -52,6 +60,29 @@ export default function Payments(){
  const total=active.length*fee
  const filtered=rows.filter(r=>(scope==='Applicants'?!r.active:scope==='Fee list'?r.active:scope==='Arrangements'?r.active&&r.plan&&r.due:r.statusLabel===scope)&&[r.name,r.email,r.id].some(t=>String(t).toLowerCase().includes(query.trim().toLowerCase())))
  const current=rows.find(r=>r.id===selected)
+ useEffect(()=>{
+  let alive=true
+  setMailLog(null)
+  if(selected)void feeEmailHistory(selected).then(result=>{if(alive)setMailLog(result)}).catch(()=>{})
+  return ()=>{alive=false}
+ },[selected,mailRevision])
+ async function openEmail(kind:MailKind){
+  if(!current||busy)return
+  clear();setBusy(true)
+  try{
+   const result=await previewFeeEmail(current.id,kind,current.version)
+   if(result){setPreview({...result,kind,student:current.id,version:current.version});setMessage('')}
+   else setMessage('Email preview unavailable. Check eligibility and email history, then refresh.')
+  }catch{setMessage('Email preview unavailable.')}
+  finally{setBusy(false)}
+ }
+ async function deliver(){
+  if(!preview||!current||busy||!mailConfirmed||preview.student!==current.id||preview.version!==current.version)return
+  setBusy(true)
+  try{setMessage(await sendFeeEmail(preview.student,preview.kind,preview.version,preview.recipient,mailConfirmed))}
+  catch{setMessage('Email result uncertain. Check history before attempting again.')}
+  finally{clear();setMailLog(null);setMailRevision(n=>n+1);setBusy(false)}
+ }
  const cash=op==='payment'||op==='refund'
  const pence=cash?pennies(value):0
  async function save(){
@@ -82,22 +113,36 @@ export default function Payments(){
  <h1 className="text-2xl font-bold">Sikhi Vidyala · Payments</h1>
  <VidyalaSubNav/>
  <p className="text-sm text-muted-foreground">Online course 2027 · £250 per student, excluding residential weekends. Proposed deadline: 1 January 2027.</p>
- <p className="rounded-lg border p-3 text-sm">Manual reconciliation. Verify completed transactions against the Sikhi Vidyala report in NowDonate. No automatic emails or charges.</p>
+ <p className="rounded-lg border p-3 text-sm">Manual reconciliation. Verify completed transactions against the Sikhi Vidyala report in NowDonate. Emails are sent only after staff preview and confirm. No automatic charges.</p>
  {message&&<p role="status" className="rounded-lg bg-muted p-3">{message}</p>}
  {!data?<button className={button} disabled={busy} onClick={()=>refresh()}>{busy?'Loading…':'Reload payments'}</button>:<>
  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[['On fee list',active.length],['Expected',gbp(total)],['Received less refunds',gbp(paid)],['Outstanding',gbp(total-paid)]].map(([title,num])=><div className="rounded-xl border p-4" key={title}><div className="text-sm text-muted-foreground">{title}</div><strong className="text-xl">{num}</strong></div>)}</div>
  <div className="flex flex-wrap items-center gap-2">
- <select className={input} value={scope} aria-label="Payment filter" onChange={e=>{setScope(e.target.value);select('');clear()}}>{['Fee list','Applicants','Outstanding','Part paid','Paid','Arrangements','Refunded'].map(x=><option key={x}>{x}</option>)}</select>
- <input aria-label="Search by name, ID or email" className={input+' grow'} placeholder="Name, ID or payment email" value={query} onChange={e=>{setQuery(e.target.value);select('');clear()}}/>
- <button className={input} disabled={busy} onClick={()=>{clear();void refresh()}}>Refresh</button>
+ <select className={input} value={scope} aria-label="Payment filter" disabled={busy} onChange={e=>{setScope(e.target.value);select('');clear()}}>{['Fee list','Applicants','Outstanding','Part paid','Paid','Arrangements','Refunded'].map(x=><option key={x}>{x}</option>)}</select>
+ <input aria-label="Search by name, ID or email" className={input+' grow'} placeholder="Name, ID or payment email" value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);select('');clear()}}/>
+ <button className={input} disabled={busy} onClick={()=>{clear();setMailRevision(n=>n+1);void refresh()}}>Refresh</button>
  <button className={button} disabled={!filtered.length||busy} onClick={download}>Export Excel ({filtered.length})</button></div>
  {scope==='Applicants'&&<p className="text-sm">Select only applicants confirmed successful by the team. Adding someone here does not change their application or send a payment link.</p>}
  {current&&<section id="fee-review" className="space-y-3 rounded-xl border p-4">
- <button className="float-right underline" onClick={()=>{select('');clear()}}>Close</button>
+ <button className="float-right underline disabled:opacity-50" disabled={busy} onClick={()=>{select('');clear()}}>Close</button>
  <h2 className="font-semibold">{current.name} · #{current.id}</h2>
  <p className="break-all text-sm">{current.email} · Application: {current.status} · {date(current.applied)}</p>
  <div className="flex flex-wrap gap-2">{(current.active?[...(current.due&&['pending','approved'].includes(current.status)?['payment','plan']:[]),current.paid?'refund':'cancel']:['pending','approved'].includes(current.status)?['enrol']:[]).map(k=><button disabled={busy} key={k} className={k===op?button:input} onClick={()=>{clear();action(k);setMessage('')}}>{actions[k]}</button>)}
- {link&&['approved','pending'].includes(current.status)&&<a href={link} className={input}>{current.due?'Draft reminder':'Draft confirmation'}</a>}</div>
+ {link&&current.due>0&&['approved','pending'].includes(current.status)&&<a href={link} className={input}>Draft reminder</a>}
+ {current.active&&['approved','pending'].includes(current.status)&&<>
+ {current.paid===0&&!current.plan&&<button className={button} disabled={busy||!mailLog||mailLog.some(l=>l.kind==='acceptance')} onClick={()=>openEmail('acceptance')}>Preview acceptance &amp; payment link</button>}
+ {current.paid===fee&&<button className={button} disabled={busy||!mailLog||mailLog.some(l=>l.kind==='confirmation')} onClick={()=>openEmail('confirmation')}>Preview payment confirmation</button>}
+ </>}</div>
+ {preview&&preview.student===current.id&&<form className="space-y-3 rounded-lg border p-4" onSubmit={e=>{e.preventDefault();void deliver()}}>
+ <h3 className="font-semibold">Review email before sending</h3>
+ <p className="break-all text-sm">To: {preview.recipient}</p><p className="font-medium">{preview.subject}</p>
+ <div className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-4 text-sm">{preview.text}</div>
+ <label className="block text-sm"><input type="checkbox" required checked={mailConfirmed} disabled={busy} onChange={e=>setMailConfirmed(e.target.checked)}/> {preview.kind==='acceptance'?'I confirm this applicant is accepted, the deadline is agreed and finance has approved this payment link for course fees.':'I confirm the full £250 has been verified and the recipient is correct.'}</label>
+ <div className="flex flex-wrap gap-2"><button className={button} disabled={busy||!mailConfirmed}>{busy?'Sending…':'Confirm and send email'}</button><button type="button" className={input} disabled={busy} onClick={clear}>Cancel preview</button></div>
+ </form>}
+ <div className="space-y-2 border-t pt-3"><h3 className="font-semibold">Email history</h3>
+ {mailLog===null?<p className="text-sm text-muted-foreground">Loading or unavailable. Refresh before sending.</p>:!mailLog.length?<p className="text-sm text-muted-foreground">No fee emails recorded.</p>:mailLog.map(l=><div key={l.kind} className="rounded-md border p-2 text-sm break-words"><strong>{l.kind==='acceptance'?'Acceptance & payment link':'Payment confirmation'}</strong> · {l.state==='sent'?'Accepted by email provider':'Needs review — do not resend'}<br/>{date(l.claimed)} · {l.recipient}{l.provider&&<><br/>Provider reference: {l.provider}</>}</div>)}
+ </div>
  {op&&<form key={op+current.id} className="space-y-3 rounded-lg bg-muted p-4" onSubmit={e=>{e.preventDefault();void save()}}>
  <p className="font-semibold">{actions[op]} · {current.name}</p>
  {cash&&<div className="flex flex-wrap gap-3"><label>Amount (£)<input className={input+' block'} required inputMode="decimal" value={value} onChange={e=>amount(e.target.value)}/></label>
@@ -109,7 +154,8 @@ export default function Payments(){
  </section>}
  {!filtered.length?<div className="rounded-lg border p-6 text-center">{!active.length&&scope==='Fee list'?<button className="underline" onClick={()=>{setScope('Applicants');setQuery('')}}>No students on the fee list. Review applicants</button>:'No matching students'}</div>:
  <div className="overflow-auto rounded-lg border"><table className="w-full text-left text-sm"><thead className="bg-muted"><tr>{['Student','Status','Received','Balance','Agreed date',''].map(h=><th className="p-3" key={h}>{h}</th>)}</tr></thead>
- <tbody>{filtered.map(r=><tr className="border-t" key={r.id}><td className="p-3"><button className="text-left font-semibold underline" disabled={busy} onClick={()=>{select(r.id);clear();setMessage('');requestAnimationFrame(()=>document.getElementById("fee-review")?.scrollIntoView({block:"center"}))}}>{r.name} · #{r.id}</button><div>{r.email}</div></td><td className="p-3">{r.active?r.statusLabel:r.status}</td><td className="p-3">{gbp(r.paid)}</td><td className="p-3">{gbp(r.due)}</td><td className="p-3">{r.plan?date(r.plan):'—'}</td><td className="p-3"><button className={input} disabled={busy} onClick={()=>{select(r.id);clear();setMessage('');requestAnimationFrame(()=>document.getElementById("fee-review")?.scrollIntoView({block:"center"}))}}>Review</button></td></tr>)}</tbody></table></div>}
+ <tbody>{filtered.map(r=><tr className="border-t" key={r.id}><td className="p-3"><button className="text-left font-semibold underline" disabled={busy} onClick={()=>{setMailLog(null);setMailRevision(n=>n+1);select(r.id);clear();setMessage('');requestAnimationFrame(()=>document.getElementById("fee-review")?.scrollIntoView({block:"center"}))}}>{r.name} · #{r.id}</button><div>{r.email}</div></td><td className="p-3">{r.active?r.statusLabel:r.status}</td><td className="p-3">{gbp(r.paid)}</td><td className="p-3">{gbp(r.due)}</td><td className="p-3">{r.plan?date(r.plan):'—'}</td><td className="p-3"><button className={input} disabled={busy} onClick={()=>{setMailLog(null);setMailRevision(n=>n+1);select(r.id);clear();setMessage('');requestAnimationFrame(()=>document.getElementById("fee-review")?.scrollIntoView({block:"center"}))}}>Review</button></td></tr>)}</tbody></table></div>}
  </>}
  </div>
 }
+
