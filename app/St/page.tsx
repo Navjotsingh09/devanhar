@@ -24,6 +24,7 @@ const programmes = [
   { name: "Boot Camp", status: "Provisional", copy: "A hands-on camp with practical challenges and teamwork. Provisionally 1 January 2027, with the date and eligibility to be confirmed." },
   { name: "Fitness challenges", status: "In planning", copy: "Bike rides, runs and other fitness challenges to test yourself and train alongside others." },
   { name: "Survival Series", status: "In planning", copy: "Camping, bushcraft and outdoor skills. Learn together, build self-reliance and connect with Sikh values." },
+  { name: "Tactical Academy", status: "Dates provisional", copy: "Find out more about upcoming series and register interest for updates from the organisers." },
 ]
 
 const experience = [
@@ -74,6 +75,7 @@ export default function SikhTacticalPage() {
           <div className="mt-7 flex flex-wrap gap-3">
             <a className={primary} href="#programmes">Discover the programmes</a>
             <a className="inline-flex min-h-11 items-center rounded-md border border-white/60 px-5 py-2.5 text-sm font-semibold hover:bg-white/10" href="#calendar">View calendar</a>
+            <a className="inline-flex min-h-11 items-center rounded-md border border-white/60 px-5 py-2.5 text-sm font-semibold hover:bg-white/10" href="#academy">Academy interest</a>
           </div>
           <p className="mt-8 text-sm text-slate-100">Our first hike · Kinder Scout, Peak District · 11 October 2026</p>
         </div>
@@ -101,7 +103,7 @@ export default function SikhTacticalPage() {
         <article className="grid gap-8 rounded-xl bg-[#1C222E] p-7 text-white md:grid-cols-[3fr_2fr] md:p-12">
           <div><p className="mb-3 text-sm font-semibold uppercase tracking-widest text-[#d2cea4]">21 November 2026 · Hilston Park</p>
             <h3 className="mb-4 text-3xl font-bold tracking-tight md:text-4xl">First Ever Sikh National Airsoft Tournament</h3>
-            <p className="mb-6 leading-relaxed text-slate-200">The inaugural tournament took place at Hilston Park, with teams competing in marshalled games. A date for the next tournament is yet to be announced.</p>
+            <p className="mb-6 leading-relaxed text-slate-200">The inaugural tournament took place at Hilston Park, with teams competing in marshalled games. The next tournament date is provisional and registration is not open yet.</p>
             <a href="#contact" className={primary}>Get event updates</a>
           </div>
           <dl className="grid content-start gap-4 border-t border-white/20 pt-5 text-sm md:border-l md:border-t-0 md:pl-7 md:pt-0">
@@ -129,6 +131,7 @@ export default function SikhTacticalPage() {
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {programmes.map(({name,status,copy}) => <article key={name} className="rounded-lg border border-border bg-card p-6">
             <p className="mb-2 text-sm font-semibold text-[#615d40]">{status}</p><h3 className="mb-2 text-xl font-semibold">{name}</h3><p className="leading-relaxed text-muted-foreground">{copy}</p>
+            {name==="Tactical Academy"&&<a href="#academy" className="mt-4 inline-block font-semibold underline underline-offset-4">Register interest</a>}
           </article>)}
         </div>
       </section>
@@ -145,6 +148,9 @@ export default function SikhTacticalPage() {
           {photos.map(([name,alt]) => <a key={name} className="group relative block aspect-[4/3] overflow-hidden rounded-lg" href={assets + "/img/" + name + ".webp"}>
             <Image fill src={assets + "/img/" + name + ".webp"} alt={alt} sizes="(min-width: 768px) 33vw, 50vw" className="object-cover transition-transform group-hover:scale-105 motion-reduce:transition-none" />
           </a>)}
+        </div>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          {["Wolf Run","Sikh National Airsoft Tournament"].map(name=><article key={name} className="rounded-lg border border-border p-5"><h3 className="font-semibold">{name}</h3><p className="mt-2 text-sm text-muted-foreground">Event photography is not available yet.</p></article>)}
         </div>
       </section>
       <section className="bg-[#1C222E] py-16 text-white md:py-20">
