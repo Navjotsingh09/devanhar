@@ -160,6 +160,47 @@ const categories:Record<string,[string,string]>={airsoft:["Airsoft","#282e37"],h
 const pad=(i:number)=>String(i).padStart(2,"0")
 const label=(s:string)=>new Date(s+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
 function monthNow(){const d=new Date();return Math.min(12,Math.max(0,(d.getFullYear()-2027)*12+d.getMonth()+1))}
+
+function AcademyInterest() {
+  const [status,setStatus]=useState<"idle"|"sending"|"done"|"error">("idle")
+  const [error,setError]=useState("")
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if(status==="sending") return
+    const form=new FormData(event.currentTarget)
+    const name=String(form.get("name")||"").trim()
+    const email=String(form.get("email")||"").trim()
+    const notes=String(form.get("notes")||"").trim()
+    if(!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Please enter your name and a valid email address.");setStatus("error");return
+    }
+    setStatus("sending");setError("")
+    try {
+      const response=await fetch("/api/contact",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name,email,subject:"Tactical Academy — register interest",message:notes||"Tactical Academy interest registration",source_page:"Sikh Tactical",save_submission:true,form_fields:{project:"Sikh Tactical",interest_for:"Tactical Academy"}})
+      })
+      const result=await response.json().catch(()=>({}))
+      if(!response.ok || result.success!==true) throw new Error(result.error||"Unable to save your details. Please try again.")
+      setStatus("done")
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to register your interest. Please try again.")
+      setStatus("error")
+    }
+  }
+  return <section id="academy" className="mt-8 grid scroll-mt-28 gap-6 rounded-2xl border border-[#d7d7cf] bg-white p-6 md:grid-cols-2 md:p-9">
+    <div><p className="mb-2 text-sm font-semibold uppercase tracking-widest text-[#615d40]">Tactical Academy</p><h2 className="text-3xl font-bold tracking-tight">Register your interest</h2><p className="mt-3 leading-relaxed">Receive updates about the Academy and confirmed dates from the organisers. Registering interest is not a booking and no payment is taken.</p></div>
+    {status==="done"?<div role="status" className="rounded-lg border border-[#d7d7cf] bg-[#f5f5f1] p-5"><h3 className="text-xl font-bold">Interest registered</h3><p className="mt-2">Your details have been saved. Thank you for registering your interest.</p></div>:<form onSubmit={submit} className="space-y-4" aria-busy={status==="sending"}>
+      <label className="block text-sm font-semibold">Your name<input name="name" required maxLength={200} autoComplete="name" className="mt-1 block w-full rounded-lg border border-[#9d9975] bg-white p-3"/></label>
+      <label className="block text-sm font-semibold">Email address<input name="email" type="email" required maxLength={254} autoComplete="email" className="mt-1 block w-full rounded-lg border border-[#9d9975] bg-white p-3"/></label>
+      <label className="block text-sm font-semibold">Anything we should know? (optional)<textarea name="notes" rows={3} maxLength={1000} className="mt-1 block w-full rounded-lg border border-[#9d9975] bg-white p-3"/></label>
+      <p className="text-xs">Your details will be used to respond to your interest registration.</p>
+      {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
+      <button type="submit" disabled={status==="sending"} className="rounded-lg bg-[#1c222e] px-5 py-3 font-semibold text-white disabled:opacity-50">{status==="sending"?"Submitting…":"Register interest"}</button>
+    </form>}
+  </section>
+}
+
 export default function TacticalCalendar(){
  const [m,setM]=useState(1)
  const [kind,filter]=useState("")
@@ -174,7 +215,7 @@ export default function TacticalCalendar(){
  return <section id="calendar" className="scroll-mt-24 bg-[#f5f5f1] text-[#1c222e]">
  <div className="container mx-auto px-4 py-12 md:px-12 md:py-20">
  <h2 className="text-4xl font-bold tracking-tight">Calendar</h2>
- <p className="mb-6 mt-2">2027 dates are provisional. Please check with the organisers before travelling.</p>
+ <p className="mb-6 mt-2">2027 dates are provisional and event bookings are not yet confirmed. Please check with the organisers before travelling.</p>
  <div className="rounded-2xl border border-[#d7d7cf] bg-white p-3 md:p-6">
  <div className="flex flex-wrap items-center justify-between gap-3">
  <h3 aria-live="polite" className="text-2xl font-semibold">{first.toLocaleDateString("en-GB",{month:"long",year:"numeric"})}</h3>
@@ -188,11 +229,12 @@ export default function TacticalCalendar(){
  <h3 className="mb-2 mt-6 text-xl font-bold">This month</h3>
  {!list.length&&<p>No events for this selection.</p>}
  {list.map(e=><button key={e.start+e.title} onClick={()=>show(e.start)} className="flex w-full flex-wrap justify-between gap-2 border-t border-[#deded6] py-4 text-left hover:underline"><strong>{e.title}</strong><span>{label(e.start)}{e.end?" – "+label(e.end):""} ›</span></button>)}
- </div></div>
+ </div><AcademyInterest /></div>
  <dialog ref={modal} aria-label="Event details" className="m-auto w-[92%] max-w-lg rounded-2xl bg-white p-6 text-[#1c222e] backdrop:bg-black/60">
  <button className={control+" float-right"} onClick={()=>modal.current?.close()}>Close</button>
  {onDay(date).map(e=><article key={e.title} className="space-y-3"><p className="text-sm font-semibold">{date.startsWith("2027")?"Provisional":"December 2026"}</p><h3 className="clear-both text-2xl font-bold">{e.title}</h3><p>{label(e.start)}{e.end?" – "+label(e.end):""} {e.time}</p><p>{e.loc}</p><p>{e.desc}</p></article>)}
  <a className="mt-5 inline-block rounded-lg bg-[#1c222e] px-4 py-3 text-white" href="#contact" onClick={()=>modal.current?.close()}>Contact the organisers</a>
+ {onDay(date).some(e=>e.type==="academy")&&<a className="ml-2 mt-5 inline-block rounded-lg border border-[#9d9975] px-4 py-3 font-semibold" href="#academy" onClick={()=>modal.current?.close()}>Register interest</a>}
  </dialog></section>
 }
 
